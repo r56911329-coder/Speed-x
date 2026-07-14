@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real Speed Test with Animation</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* স্পিড টেক্সটের জন্য সুন্দর একটি অ্যানিমেশন ইফেক্ট */
+        #speedText {
+            font-size: 48px;
+            font-weight: bold;
+            color: #38bdf8;
+            text-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+            transition: all 0.1s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ওয়াইফাই স্পিড পরীক্ষা</h1>
+        <button id="startBtn" onclick="runRealSpeedTest()">Start</button>
+        
+        <div id="result" style="display:none;">
+            <h2 id="speedText">0.00 Mbps</h2>
+            <p id="statusText">সার্ভারের সাথে কানেক্ট হচ্ছে...</p>
+        </div>
+    </div>
+
+    <script>
+        async function runRealSpeedTest() {
+            const btn = document.getElementById('startBtn');
+            const resultDiv = document.getElementById('result');
+            const speedText = document.getElementById('speedText');
+            const statusText = document.getElementById('statusText');
+
+            // প্রিলিমিনারি স্টেট সেটআপ
+            btn.innerText = "Connecting...";
+            btn.disabled = true;
+            resultDiv.style.display = "block";
+            speedText.innerText = "0.00 Mbps";
+            statusText.innerText = "ইন্টারনেট স্পিড মাপা শুরু হচ্ছে...";
+            statusText.style.color = "#94a3b8";
+
+            // একটি বড় ফাইল ডাউনলোড করে স্পিড টেস্ট (উইকিপিডিয়া ইমেজ)
+            const fallbackLargeFile = "https://upload.wikimedia.org/wikipedia/commons/3/3d/LARGE_elevation.jpg?cacheBust=" + Math.random();
+            const startTime = performance.now();
+
+            let currentDisplaySpeed = 0;
+            let targetSpeed = 0;
+
+            // সংখ্যার অ্যানিমেশন কন্ট্রোল করার জন্য একটি ইন্টারভাল (Interval)
+            const animationInterval = setInterval(() => {
+                if (currentDisplaySpeed < targetSpeed) {
+                    // আস্তে আস্তে সংখ্যা বাড়ানোর জন্য লজিক
+                    currentDisplaySpeed += (targetSpeed - currentDisplaySpeed) * 0.15 + 0.05;
+                    if (currentDisplaySpeed > targetSpeed) currentDisplaySpeed = targetSpeed;
+                } else if (currentDisplaySpeed > targetSpeed) {
+                    // যদি স্পিড হঠাৎ কমে যায়, সংখ্যা কমানোর জন্য
+                    currentDisplaySpeed -= (currentDisplaySpeed - targetSpeed) * 0.15 + 0.05;
+                    if (currentDisplaySpeed < targetSpeed) currentDisplaySpeed = targetSpeed;
+                }
+                
+                // স্ক্রিনে অ্যানিমেটেড স্পিড দেখানো
+                if (targetSpeed > 0) {
+                    speedText.innerText = currentDisplaySpeed.toFixed(2) + " Mbps";
+                }
+            }, 30); // প্রতি ৩০ মিলিসেকেন্ডে সংখ্যা আপডেট হবে (খুবই স্মুথ দেখাবে)
+
+            try {
+                const response = await fetch(fallbackLargeFile, { cache: "no-store" });
+                if (!response.ok) throw new Error("Network response was not ok");
+                
+                const reader = response.body.getReader();
+                let receivedLength = 0;
+
+                while(true) {
+                    const {done, value} = await reader.read();
+                    if (done) break;
+                    receivedLength += value.length;
+                    
+                    const currentTime = performance.now();
+                    const durationInSeconds = (currentTime - startTime) / 1000;
+                    
+                    if (durationInSeconds > 0) {
+                        const bitsLoaded = receivedLength * 8;
+                        // আসল স্পিডটি টার্গেট হিসেবে সেট হবে, যা অ্যানিমেশন ইন্টারভাল ফলো করবে
+                        targetSpeed = parseFloat(((bitsLoaded / durationInSeconds) / (1024 * 1024)).toFixed(2));
+                    }
+                }
+
+                // পরীক্ষা শেষ হওয়ার পর ফাইনাল হিসাব
+                clearInterval(animationInterval); // অ্যানিমেশন বন্ধ করা
+                
+                const endTime = performance.now();
+                const duration = (endTime - startTime) / 1000;
+                const bitsLoaded = receivedLength * 8;
+                const finalSpeedMbps = ((bitsLoaded / duration) / (1024 * 1024)).toFixed(2);
+
+                // ফাইনাল স্ট্যাটিক রেজাল্ট বসানো
+                btn.innerText = "Start";
+                btn.disabled = false;
+                speedText.innerText = finalSpeedMbps + " Mbps";
+
+                // স্ট্যাটাস টেক্সট আপডেট
+                if (finalSpeedMbps > 15) {
+                    statusText.innerText = "আপনার ওয়াইফাই স্পিড চমৎকার!";
+                    statusText.style.color = "#4ade80";
+                } else if (finalSpeedMbps >= 5 && finalSpeedMbps <= 15) {
+                    statusText.innerText = "স্পিড মোটামুটি ঠিক আছে।";
+                    statusText.style.color = "#eab308";
+                } else {
+                    statusText.innerText = "ইন্টারনেট স্পিড বেশ স্লো!";
+                    statusText.style.color = "#f87171";
+                }
+
+            } catch (error) {
+                clearInterval(animationInterval);
+                console.error(error);
+                btn.innerText = "Start";
+                btn.disabled = false;
+                statusText.innerText = "দুঃখিত! স্পিড মাপতে সমস্যা হয়েছে। আবার চেষ্টা করুন।";
+                statusText.style.color = "#f87171";
+            }
+        }
+    </script>
+</body>
+</html>
